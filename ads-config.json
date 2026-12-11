@@ -1,0 +1,16 @@
+{
+  "bannerEnabled": true,
+  "bannerAfterGames": 1,
+  "interstitialEnabled": true,
+  "interstitialEveryReplays": 2,
+  "interstitialFreeGames": 2,
+  "interstitialCooldownSeconds": 120,
+  "launchGraceSeconds": 60,
+  "freeRotationsClassic": 5,
+  "freeRotationsBlitz": 3,
+  "freeRotationsStory": 4,
+  "videoRotations": 5,
+  "coinRotations": 3,
+  "coinRotationsPrice": 30,
+  "fallbackRotations": 1
+}

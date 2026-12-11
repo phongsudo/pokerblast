@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Cấu hình quảng cáo · Poker Blast</title>
+  <link rel="icon" href="favicon.png">
+  <link rel="stylesheet" href="assets/site.css">
+  <style>
+    .row{display:grid;grid-template-columns:1fr 150px;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+    .row:last-child{border-bottom:0}
+    .row label{font-weight:700}
+    .row small{display:block;color:var(--ink-soft);font-weight:400}
+    .row input[type=number]{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+    .row input.bad{border-color:var(--coral);background:#fff1ee}
+    .switch{justify-self:start;width:22px;height:22px;accent-color:var(--teal)}
+    .group{font-family:"Coiny";font-size:20px;margin:26px 0 0;color:var(--teal-dark)}
+    .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:24px}
+    .msg{margin-top:16px;padding:12px 16px;border-radius:12px;display:none}
+    .msg.ok{display:block;background:#dff5ea;color:#145a3a}
+    .msg.err{display:block;background:#ffe5e0;color:#8a2416}
+    .msg.info{display:block;background:var(--sky)}
+    .token{display:grid;grid-template-columns:1fr auto;gap:10px;margin:10px 0}
+    .token input{padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit}
+    pre{background:#1d2b28;color:#d8f3ec;padding:16px;border-radius:14px;overflow:auto;font-size:13px}
+    .changed label::after{content:" • đã sửa";color:var(--coral);font-size:13px}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="wrap">
+    <a class="brand" href="./"><img src="assets/img/icon.webp" alt="">Poker Blast</a>
+    <nav class="nav"><a href="./">Trang chủ</a><a href="ads-config.json">ads-config.json</a></nav>
+  </div></header>
+
+  <main class="doc"><div class="wrap"><div class="paper">
+    <h1>Cấu hình quảng cáo</h1>
+    <p class="date">Game đọc file <a href="ads-config.json"><code>ads-config.json</code></a> mỗi lần mở app (và khi quay lại app sau 1 giờ). Lưu ở đây sẽ commit thẳng vào repo <a href="https://github.com/phongsudo/pokerblast/blob/main/ads-config.json">phongsudo/pokerblast</a>; GitHub Pages cập nhật sau khoảng 1–2 phút.</p>
+    <div id="loadMsg" class="msg info">Đang tải cấu hình hiện tại…</div>
+
+    <form id="form" autocomplete="off"></form>
+
+    <h2>Lưu lên GitHub</h2>
+    <p>Cần một <strong>GitHub token</strong> (fine-grained) chỉ có quyền <em>Contents: Read and write</em> trên repo <code>phongsudo/pokerblast</code>. Tạo tại <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>. Token chỉ nằm trong trình duyệt này, không gửi đi đâu ngoài api.github.com.</p>
+    <div class="token">
+      <input id="token" type="password" placeholder="github_pat_…" autocomplete="off">
+      <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input id="remember" type="checkbox"> Nhớ trên máy này</label>
+    </div>
+    <div class="bar">
+      <button class="btn btn-honey" id="save" type="button">Lưu lên GitHub</button>
+      <button class="btn btn-ghost" id="reset" type="button">Hoàn tác thay đổi</button>
+      <button class="btn btn-ghost" id="defaults" type="button">Về mặc định của game</button>
+      <button class="btn btn-ghost" id="download" type="button">Tải file JSON</button>
+    </div>
+    <div id="saveMsg" class="msg"></div>
+
+    <h2>Xem trước</h2>
+    <pre id="preview"></pre>
+  </div></div></main>
+
+  <script>
+  // Mirrors data/ad_config.gd in the game: DEFAULTS (keys, types, order) and LIMITS (number ranges).
+  // The game drops unknown keys and clamps numbers itself, so a mistake here can't break it, but
+  // keep this list in sync when the game gains a setting.
+  const OWNER = 'phongsudo', REPO = 'pokerblast', PATH = 'ads-config.json', BRANCH = 'main';
+  const FIELDS = [
+    {group: 'Banner'},
+    {key: 'bannerEnabled', type: 'bool', def: true, label: 'Bật banner', help: 'Banner dưới cùng ở menu và trong ván chơi.'},
+    {key: 'bannerAfterGames', type: 'int', def: 1, min: 0, max: 100, label: 'Banner sau số ván', help: 'Chưa hiện banner cho tới khi người chơi xong chừng này ván.'},
+    {group: 'Quảng cáo xen kẽ (interstitial)'},
+    {key: 'interstitialEnabled', type: 'bool', def: true, label: 'Bật quảng cáo xen kẽ', help: 'Chỉ hiện khi bấm "Chơi lại" / "Thử lại" sau một ván.'},
+    {key: 'interstitialEveryReplays', type: 'int', def: 2, min: 1, max: 100, label: 'Mỗi N lần chơi lại', help: 'Hiện 1 quảng cáo sau mỗi N lần chơi lại.'},
+    {key: 'interstitialFreeGames', type: 'int', def: 5, min: 0, max: 100, label: 'Số ván miễn quảng cáo', help: 'Không hiện quảng cáo xen kẽ cho tới khi người chơi xong chừng này ván.'},
+    {key: 'interstitialCooldownSeconds', type: 'int', def: 120, min: 0, max: 3600, label: 'Giãn cách tối thiểu (giây)', help: 'Từ lần quảng cáo toàn màn hình trước (kể cả video thưởng).'},
+    {key: 'launchGraceSeconds', type: 'int', def: 60, min: 0, max: 600, label: 'Không quảng cáo sau khi mở app (giây)', help: 'Không hiện quảng cáo toàn màn hình sớm hơn thế sau khi mở app.'},
+    {group: 'Lượt xoay'},
+    {key: 'freeRotationsClassic', type: 'int', def: 5, min: 0, max: 99, label: 'Xoay miễn phí · Classic', help: 'Số lần xoay khối miễn phí đầu mỗi ván.'},
+    {key: 'freeRotationsBlitz', type: 'int', def: 3, min: 0, max: 99, label: 'Xoay miễn phí · Blitz', help: ''},
+    {key: 'freeRotationsStory', type: 'int', def: 4, min: 0, max: 99, label: 'Xoay miễn phí · Cốt truyện', help: ''},
+    {key: 'videoRotations', type: 'int', def: 5, min: 1, max: 99, label: 'Lượt xoay mỗi video thưởng', help: ''},
+    {key: 'coinRotations', type: 'int', def: 3, min: 1, max: 99, label: 'Lượt xoay mua bằng xu', help: ''},
+    {key: 'coinRotationsPrice', type: 'int', def: 30, min: 0, max: 10000, label: 'Giá (xu) cho gói xoay', help: ''},
+    {key: 'fallbackRotations', type: 'int', def: 1, min: 0, max: 99, label: 'Lượt xoay khi không có video', help: 'Khi offline hoặc không có quảng cáo, người chơi vẫn được chừng này lượt.'},
+  ];
+  const KEYS = FIELDS.filter(f => f.key);
+  let loaded = null, sha = null;
+
+  const $ = id => document.getElementById(id);
+  const form = $('form');
+
+  function build() {
+    for (const f of FIELDS) {
+      if (f.group) { const h = document.createElement('div'); h.className = 'group'; h.textContent = f.group; form.appendChild(h); continue; }
+      const row = document.createElement('div'); row.className = 'row'; row.id = 'row-' + f.key;
+      const lab = document.createElement('label'); lab.htmlFor = f.key; lab.textContent = f.label;
+      if (f.help || f.type === 'int') {
+        const s = document.createElement('small');
+        s.textContent = (f.help ? f.help + ' ' : '') + (f.type === 'int' ? `(${f.min}–${f.max}, mặc định ${f.def})` : `(mặc định ${f.def ? 'bật' : 'tắt'})`);
+        lab.appendChild(s);
+      }
+      const inp = document.createElement('input'); inp.id = f.key;
+      if (f.type === 'bool') { inp.type = 'checkbox'; inp.className = 'switch'; }
+      else { inp.type = 'number'; inp.min = f.min; inp.max = f.max; inp.step = 1; }
+      inp.addEventListener('input', refresh);
+      row.append(lab, inp); form.appendChild(row);
+    }
+  }
+
+  function fill(cfg) {
+    for (const f of KEYS) {
+      const v = cfg[f.key] ?? f.def;
+      if (f.type === 'bool') $(f.key).checked = !!v; else $(f.key).value = v;
+    }
+    refresh();
+  }
+
+  function read() {
+    const out = {}, errors = [];
+    for (const f of KEYS) {
+      const el = $(f.key);
+      if (f.type === 'bool') { out[f.key] = el.checked; continue; }
+      const n = Number(el.value);
+      const ok = el.value !== '' && Number.isInteger(n) && n >= f.min && n <= f.max;
+      el.classList.toggle('bad', !ok);
+      if (!ok) errors.push(`${f.label}: cần số nguyên ${f.min}–${f.max}`);
+      out[f.key] = ok ? n : f.def;
+    }
+    return {cfg: out, errors};
+  }
+
+  function refresh() {
+    const {cfg} = read();
+    $('preview').textContent = JSON.stringify(cfg, null, 2);
+    for (const f of KEYS) $('row-' + f.key).classList.toggle('changed', loaded && loaded[f.key] !== cfg[f.key]);
+  }
+
+  function msg(el, kind, text) { el.className = 'msg ' + kind; el.textContent = text; }
+
+  // Latest committed copy (and its sha) from the GitHub API; falls back to the published file.
+  async function load() {
+    try {
+      const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}?ref=${BRANCH}`, {headers: authHeaders(), cache: 'no-store'});
+      if (!r.ok) throw new Error('GitHub API ' + r.status);
+      const j = await r.json();
+      sha = j.sha;
+      loaded = JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g, '')))));
+      msg($('loadMsg'), 'ok', 'Đã tải bản mới nhất trên GitHub.');
+    } catch (e) {
+      const r = await fetch(PATH + '?t=' + Date.now(), {cache: 'no-store'});
+      loaded = await r.json();
+      msg($('loadMsg'), 'info', 'Đã tải bản đang chạy trên trang (chưa đọc được GitHub API: ' + e.message + ').');
+    }
+    fill(loaded);
+  }
+
+  function authHeaders() {
+    const t = $('token').value.trim();
+    const h = {Accept: 'application/vnd.github+json'};
+    if (t) h.Authorization = 'Bearer ' + t;
+    return h;
+  }
+
+  async function save() {
+    const {cfg, errors} = read();
+    if (errors.length) return msg($('saveMsg'), 'err', errors.join(' · '));
+    const token = $('token').value.trim();
+    if (!token) return msg($('saveMsg'), 'err', 'Nhập GitHub token trước.');
+    if ($('remember').checked) localStorage.setItem('pb_gh_token', token); else localStorage.removeItem('pb_gh_token');
+    sessionStorage.setItem('pb_gh_token', token);
+    msg($('saveMsg'), 'info', 'Đang lưu…');
+    try {
+      // Re-read the sha right before writing, so a save from another tab isn't silently overwritten.
+      const cur = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}?ref=${BRANCH}`, {headers: authHeaders(), cache: 'no-store'});
+      if (cur.ok) { const j = await cur.json(); if (sha && j.sha !== sha) return msg($('saveMsg'), 'err', 'File trên GitHub vừa bị sửa ở nơi khác. Tải lại trang rồi sửa lại.'); sha = j.sha; }
+      const text = JSON.stringify(cfg, null, 2) + '\n';
+      const changes = KEYS.filter(f => loaded && loaded[f.key] !== cfg[f.key]).map(f => `${f.key}=${cfg[f.key]}`);
+      const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${PATH}`, {
+        method: 'PUT', headers: {...authHeaders(), 'Content-Type': 'application/json'},
+        body: JSON.stringify({message: 'Ads config: ' + (changes.join(', ') || 'no change'), content: btoa(unescape(encodeURIComponent(text))), sha, branch: BRANCH}),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error((j && j.message) || r.status);
+      sha = j.content.sha; loaded = cfg; refresh();
+      msg($('saveMsg'), 'ok', 'Đã lưu (commit ' + j.commit.sha.slice(0, 7) + '). Trang sẽ cập nhật sau 1–2 phút; người chơi nhận được khi mở lại app.');
+    } catch (e) {
+      msg($('saveMsg'), 'err', 'Lưu không được: ' + e.message + '. Kiểm tra token có quyền Contents: Read and write trên repo này.');
+    }
+  }
+
+  build();
+  $('token').value = sessionStorage.getItem('pb_gh_token') || localStorage.getItem('pb_gh_token') || '';
+  $('remember').checked = !!localStorage.getItem('pb_gh_token');
+  $('save').addEventListener('click', save);
+  $('reset').addEventListener('click', () => loaded && fill(loaded));
+  $('defaults').addEventListener('click', () => fill(Object.fromEntries(KEYS.map(f => [f.key, f.def]))));
+  $('download').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(read().cfg, null, 2) + '\n'], {type: 'application/json'}));
+    a.download = 'ads-config.json'; a.click();
+  });
+  load();
+  </script>
+</body>
+</html>
