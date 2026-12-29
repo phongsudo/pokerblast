@@ -1,6 +1,6 @@
 {
   "bannerEnabled": true,
-  "bannerAfterGames": 1,
+  "bannerAfterGames": 0,
   "interstitialEnabled": true,
   "interstitialEveryReplays": 2,
   "interstitialFreeGames": 2,
